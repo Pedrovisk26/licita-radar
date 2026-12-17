@@ -1,0 +1,8 @@
+# Nunca enviar para a Vercel: dados locais (SQLite antigo) e segredos.
+data/
+.env
+.env.local
+.env.*.local
+node_modules/
+.next/
+*.tsbuildinfo

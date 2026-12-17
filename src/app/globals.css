@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-marca-50: #eef6ff;
+  --color-marca-100: #d9ebff;
+  --color-marca-200: #bcdcff;
+  --color-marca-500: #2f7cf6;
+  --color-marca-600: #1f63e0;
+  --color-marca-700: #1a4fb5;
+  --color-marca-900: #0c1f44;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+mark {
+  @apply rounded-sm bg-amber-100 px-0.5 text-inherit;
+}
+
+/* Barra de rolagem discreta nas colunas do CRM */
+.rolagem-fina::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.rolagem-fina::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-300;
+}
+
+@media print {
+  .nao-imprimir {
+    display: none !important;
+  }
+}

@@ -1,0 +1,15 @@
+# segredos
+.env
+.env.local
+.env.*.local
+
+# dados locais (SQLite antigo)
+data/
+
+# dependencias e build
+node_modules/
+.next/
+*.tsbuildinfo
+
+# configuracao local da Vercel
+.vercel/
