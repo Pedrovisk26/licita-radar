@@ -7,6 +7,7 @@ import { MonitorBotao } from "@/components/MonitorBotao";
 import { Botao, BotaoLink, Cabecalho, Cartao, cx, Vazio } from "@/components/ui";
 import { statusMonitor } from "@/lib/monitor";
 import { getPerfil, idsComAnalise, listarCrm, listarMatches } from "@/lib/repo";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +18,16 @@ export default async function PerfilResultadosPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ver?: string; fonte?: string }>;
 }) {
+  const u = await exigirUsuario();
   const { id } = await params;
   const sp = await searchParams;
-  const perfil = await getPerfil(Number(id));
+  const perfil = await getPerfil(u.id, Number(id));
   if (!perfil) notFound();
   const ver = sp.ver === "todas" ? "todas" : sp.ver === "novas" ? "novas" : "abertas";
   const fonte = sp.fonte === "diario" ? "diario" : "pncp";
-  const lista = await listarMatches({ perfilId: perfil.id, somenteAbertas: ver === "abertas", somenteNovas: ver === "novas", fonte, limite: 1000 });
-  const crmIds = new Set((await listarCrm()).map((c) => c.licitacaoId));
-  const analisadas = await idsComAnalise();
+  const lista = await listarMatches(u.id, { perfilId: perfil.id, somenteAbertas: ver === "abertas", somenteNovas: ver === "novas", fonte, limite: 1000 });
+  const crmIds = new Set((await listarCrm(u.id)).map((c) => c.licitacaoId));
+  const analisadas = await idsComAnalise(u.id);
   const novas = lista.filter((l) => !l.vista).length;
   const marcar = marcarPerfilVisto.bind(null, perfil.id);
 
@@ -49,7 +51,7 @@ export default async function PerfilResultadosPage({
         acoes={
           <>
             <BotaoLink href={`/buscar?perfil=${perfil.id}`}>Buscar ao vivo</BotaoLink>
-            <MonitorBotao inicial={await statusMonitor()} perfilIds={[perfil.id]} rotulo="Verificar este perfil" />
+            <MonitorBotao inicial={await statusMonitor(u.id)} perfilIds={[perfil.id]} rotulo="Verificar este perfil" />
           </>
         }
       />

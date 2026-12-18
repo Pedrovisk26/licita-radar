@@ -7,19 +7,25 @@ import { Aviso, Badge, BotaoLink, Cabecalho, Cartao, CartaoTitulo, corPonto, typ
 import { marcarTodasVistas } from "@/app/actions";
 import { ETAPAS_CRM } from "@/lib/constants";
 import { statusMonitor } from "@/lib/monitor";
-import { contagemPorPerfil, idsComAnalise, listarCrm, listarDocumentos, listarMatches, listarPerfis } from "@/lib/repo";
+import { contagemPorPerfil, getEmpresa, idsComAnalise, listarCrm, listarDocumentos, listarMatches, listarPerfis } from "@/lib/repo";
+import { exigirUsuario } from "@/lib/sessao";
 import { brlCurto, diasAte, hojeISO } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 
 export default async function PainelPage() {
-  const perfis = await listarPerfis();
-  const contagem = await contagemPorPerfil();
-  const status = await statusMonitor();
-  const crm = await listarCrm();
+  const u = await exigirUsuario();
+  const [perfis, contagem, status, crm, analisadas, novas, docs, empresa] = await Promise.all([
+    listarPerfis(u.id),
+    contagemPorPerfil(u.id),
+    statusMonitor(u.id),
+    listarCrm(u.id),
+    idsComAnalise(u.id),
+    listarMatches(u.id, { somenteNovas: true, somenteAbertas: true, limite: 30 }),
+    listarDocumentos(u.id),
+    getEmpresa(u.id),
+  ]);
   const crmIds = new Set(crm.map((c) => c.licitacaoId));
-  const analisadas = await idsComAnalise();
-  const novas = await listarMatches({ somenteNovas: true, somenteAbertas: true, limite: 30 });
   const novasUnicas = Array.from(new Map(novas.map((n) => [n.id, n])).values());
   const totalNovas = Object.values(contagem).reduce((s, c) => s + c.novas, 0);
   const abertasCrm = crm.filter((c) => !["ganha", "perdida", "descartada"].includes(c.etapa));
@@ -30,11 +36,11 @@ export default async function PainelPage() {
     })
     .slice(0, 8);
   const em7dias = proximos.filter((c) => (diasAte(c.licitacao?.dataEncerramentoPropostas) ?? 99) <= 7).length;
-  const docs = await listarDocumentos();
   const hoje = hojeISO();
   const docsVencidos = docs.filter((d) => d.validade && d.validade < hoje).length;
   const nomePerfil = new Map(perfis.map((p) => [p.id, p.nome]));
-  const primeiraVez = !status.fim && !status.rodando;
+  const primeiraVez = perfis.length > 0 && !status.fim && !status.rodando;
+  const semEmpresa = !empresa.razaoSocial && !empresa.areaAtuacao;
 
   return (
     <>
@@ -43,6 +49,27 @@ export default async function PainelPage() {
         descricao="Seus perfis de busca são verificados no PNCP e nos Diários Oficiais; o que aparecer pela primeira vez fica marcado como novo."
         acoes={<MonitorBotao inicial={status} />}
       />
+
+      {perfis.length === 0 && (
+        <Aviso tipo="info" className="mb-6">
+          <strong>Bem-vindo, {u.nome.split(" ")[0]}!</strong> Para começar:
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            {semEmpresa && (
+              <li>
+                Preencha os <Link href="/empresa" className="font-medium underline">dados da sua empresa</Link>: a IA usa a área de atuação para dizer se vale a pena
+                disputar cada edital.
+              </li>
+            )}
+            <li>
+              Crie seus <Link href="/perfis" className="font-medium underline">perfis de busca</Link> (ou use os modelos prontos): o sistema verifica todo dia o
+              PNCP e os Diários Oficiais e mostra aqui o que surgir.
+            </li>
+            <li>
+              Ou pesquise na hora em <Link href="/buscar" className="font-medium underline">Buscar licitações</Link>.
+            </li>
+          </ol>
+        </Aviso>
+      )}
 
       {primeiraVez && (
         <Aviso tipo="info" className="mb-6">

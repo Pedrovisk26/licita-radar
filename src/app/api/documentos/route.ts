@@ -1,12 +1,16 @@
-import { erro, ok } from "@/lib/api";
+import { erro, ok, semLogin } from "@/lib/api";
 import { CATEGORIAS_DOCUMENTO } from "@/lib/constants";
-import { listarDocumentos, salvarDocumento } from "@/lib/repo";
+import { LIMITE_ARQUIVOS_MB, LIMITE_DOCUMENTOS } from "@/lib/limites";
+import { listarDocumentos, salvarDocumento, usoDocumentos } from "@/lib/repo";
+import { usuarioAtual } from "@/lib/sessao";
 
 /** Na Vercel o corpo de uma requisição vai até 4,5 MB. */
 const LIMITE_MB = 4;
 
 export async function GET() {
-  return ok({ documentos: await listarDocumentos() });
+  const u = await usuarioAtual();
+  if (!u) return semLogin();
+  return ok({ documentos: await listarDocumentos(u.id) });
 }
 
 const dataOuNull = (v: FormDataEntryValue | null) => {
@@ -16,6 +20,8 @@ const dataOuNull = (v: FormDataEntryValue | null) => {
 
 /** multipart: id?, categoria, nome, descricao, emissor, numero, dataEmissao, validade, arquivo? */
 export async function POST(req: Request) {
+  const u = await usuarioAtual();
+  if (!u) return semLogin();
   const form = await req.formData().catch(() => null);
   if (!form) return erro(`Formulário inválido (o arquivo pode ter mais de ${LIMITE_MB} MB)`);
   const categoria = String(form.get("categoria") || "");
@@ -30,10 +36,20 @@ export async function POST(req: Request) {
   if (arquivo instanceof File && arquivo.size > 0) {
     if (arquivo.size > LIMITE_MB * 1024 * 1024) return erro(`Arquivo acima de ${LIMITE_MB} MB: comprima o PDF antes de enviar`);
     conteudo = new Uint8Array(await arquivo.arrayBuffer());
-    arquivoNome = arquivo.name;
+    arquivoNome = arquivo.name.slice(0, 200);
+  }
+
+  // Limites do plano grátis: quantidade de documentos e espaço dos arquivos.
+  if (!u.admin) {
+    const uso = await usoDocumentos(u.id, id ?? 0);
+    if (!id && uso.documentos >= LIMITE_DOCUMENTOS) return erro(`O plano grátis guarda até ${LIMITE_DOCUMENTOS} documentos. Exclua os vencidos para cadastrar novos.`, 429);
+    if (conteudo && uso.bytes + conteudo.byteLength > LIMITE_ARQUIVOS_MB * 1024 * 1024) {
+      return erro(`Os arquivos anexados passariam de ${LIMITE_ARQUIVOS_MB} MB. Exclua arquivos antigos ou comprima o PDF.`, 429);
+    }
   }
 
   const doc = await salvarDocumento(
+    u.id,
     {
       id,
       categoria,
@@ -49,5 +65,6 @@ export async function POST(req: Request) {
     },
     conteudo,
   );
+  if (!doc) return erro("Documento não encontrado", 404);
   return ok({ documento: doc });
 }

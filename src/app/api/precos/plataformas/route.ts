@@ -1,4 +1,5 @@
-import { erro, ok } from "@/lib/api";
+import { erro, ok, semLogin } from "@/lib/api";
+import { usuarioAtual } from "@/lib/sessao";
 import { agendarTrabalho } from "@/lib/agendar";
 import { UFS } from "@/lib/constants";
 import { falhouHaPoucoIndiceOuAtas, precisaIndice, precosPlataformas } from "@/lib/precosPlataformas";
@@ -7,6 +8,7 @@ export const maxDuration = 300;
 
 /** Preços praticados no BLL e na BNC (via PNCP) para um termo, a partir do índice. */
 export async function GET(req: Request) {
+  if (!(await usuarioAtual())) return semLogin();
   const p = new URL(req.url).searchParams;
   const termo = (p.get("termo") ?? "").trim();
   const uf = (p.get("uf") ?? "").toUpperCase();

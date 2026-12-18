@@ -9,7 +9,8 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
 
-export type NomeTarefa = "monitor" | "indice" | "atas";
+/** "monitor" = agendador (todos os usuários); "monitor:<id>" = "Atualizar agora" de um usuário. */
+export type NomeTarefa = "monitor" | "indice" | "atas" | `monitor:${number}`;
 
 export interface EstadoTarefa {
   rodando: boolean;

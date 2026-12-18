@@ -9,22 +9,23 @@ import { getCompartilhamento, getEmpresa, ultimaAnalise } from "@/lib/repo";
 export const dynamic = "force-dynamic";
 
 async function carregar(token: string) {
-  const id = await getCompartilhamento(token);
-  if (!id) return null;
-  return obterLicitacao(id);
+  const c = await getCompartilhamento(token);
+  if (!c) return null;
+  const l = await obterLicitacao(c.licitacaoId);
+  return l ? { l, usuarioId: c.usuarioId } : null;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
-  const l = await carregar((await params).token);
+  const l = (await carregar((await params).token))?.l;
   return { title: l ? (l.objeto || l.titulo).slice(0, 70) : "Link indisponível", robots: { index: false, follow: false } };
 }
 
 /** Página pública (somente leitura) de uma licitação compartilhada com cliente ou parceiro. */
 export default async function CompartilharPage({ params }: { params: Promise<{ token: string }> }) {
-  const l = await carregar((await params).token);
-  if (!l) notFound();
-  const analise = await ultimaAnalise(l.id);
-  const empresa = await getEmpresa();
+  const c = await carregar((await params).token);
+  if (!c) notFound();
+  const { l, usuarioId } = c;
+  const [analise, empresa] = await Promise.all([ultimaAnalise(usuarioId, l.id), getEmpresa(usuarioId)]);
 
   return (
     <div className="min-h-screen bg-slate-50">

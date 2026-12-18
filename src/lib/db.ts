@@ -1,5 +1,4 @@
 import postgres from "postgres";
-import { PERFIS_INICIAIS, normalizarFiltros } from "./constants";
 
 /**
  * Banco: Postgres do Supabase (esquema "radar"), pelo pooler em modo transação.
@@ -22,7 +21,7 @@ export interface Banco {
 }
 
 type Sql = postgres.Sql<Record<string, never>>;
-type GlobalDb = typeof globalThis & { __pg?: Sql; __pgSemeado?: Promise<void> };
+type GlobalDb = typeof globalThis & { __pg?: Sql };
 const g = globalThis as GlobalDb;
 
 function cliente(): Sql {
@@ -90,23 +89,9 @@ function adaptar(sql: Sql): Banco {
   };
 }
 
-/** Conexão do processo. Na primeira vez, cria os perfis iniciais se o banco estiver vazio. */
+/** Conexão do processo (os perfis de cada usuário são criados por ele, ou pelos modelos sugeridos). */
 export async function getDb(): Promise<Banco> {
-  const db = adaptar(cliente());
-  await (g.__pgSemeado ??= semear(db).catch((e) => {
-    g.__pgSemeado = undefined;
-    throw e;
-  }));
-  return db;
-}
-
-async function semear(db: Banco) {
-  const qtd = await db.prepare("SELECT COUNT(*) AS n FROM perfis").get<{ n: number }>();
-  if (qtd?.n) return;
-  const agora = new Date().toISOString();
-  for (const p of PERFIS_INICIAIS) {
-    await db.prepare("INSERT INTO perfis (nome, descricao, cor, filtros, ativo, created_at) VALUES (?, ?, ?, ?, 1, ?)").run(p.nome, p.descricao, p.cor, JSON.stringify(normalizarFiltros(p.filtros)), agora);
-  }
+  return adaptar(cliente());
 }
 
 /** Executa tudo numa transação (mesma conexão). */
@@ -134,6 +119,5 @@ export async function fecharDb() {
   if (g.__pg) {
     await g.__pg.end({ timeout: 5 });
     g.__pg = undefined;
-    g.__pgSemeado = undefined;
   }
 }

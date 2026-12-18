@@ -94,17 +94,29 @@ As novidades aparecem no Painel e nos Perfis com o selo “Nova”.
 Na página da licitação, “Gerar link compartilhável” cria uma página somente leitura (dados + análise) para enviar a um cliente ou parceiro. Na Vercel o sistema já está na internet:
 
 - `PUBLIC_BASE_URL` (variável da Vercel) é o endereço usado nos links;
-- `APP_PASSWORD` protege o sistema com senha. Os links compartilhados continuam abertos, o resto exige login.
+- os links compartilhados abrem sem login e mostram o nome da empresa de quem compartilhou; o resto do site exige login com Google.
 
 Um link pode ser desativado a qualquer momento na mesma página.
 
 ## Publicação (Vercel + Supabase)
 
+- **Endereço**: https://radar-licitacoes-steel-ten.vercel.app (projeto `radar-licitacoes` na Vercel, região São Paulo/gru1).
 - **Banco**: `supabase/schema.sql` cria tudo no esquema `radar` (fora da API REST do Supabase). O site entra com o usuário `radar_app` pelo pooler em modo transação (porta 6543). Os arquivos dos documentos da empresa ficam no próprio banco (tabela `documento_arquivos`), até 4 MB cada.
-- **Variáveis na Vercel**: `DATABASE_URL`, `CRON_SECRET`, `APP_PASSWORD`, `PUBLIC_BASE_URL`, `IA_PROVEDOR` e a chave da IA (`GEMINI_API_KEY`).
+- **Agendador**: tarefa `radar-tarefas` no pg_cron do Supabase (a cada 10 min), com o segredo no Vault (`radar_cron_secret`, igual ao `CRON_SECRET`). Para trocar o endereço do site: `select cron.alter_job(...)` ou recrie a tarefa no SQL Editor do Supabase.
+- **Variáveis na Vercel**: `DATABASE_URL`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_BASE_URL`, `IA_PROVEDOR` e a chave da IA (`GEMINI_API_KEY`). Opcionais: limites (`IA_LIMITE_MENSAL`…), anúncios (`NEXT_PUBLIC_ADSENSE_*`) e `NEXT_PUBLIC_CONTATO_EMAIL`. As `NEXT_PUBLIC_*` entram no código na hora do build: depois de mudar, publique de novo.
 - **Publicar de novo** depois de mudar o código: `npx vercel deploy --prod` nesta pasta (o `.vercelignore` impede o envio de `data/` e do `.env.local`).
 - **Limites do plano grátis**: a Vercel Hobby é para uso não comercial; o envio de arquivos pelo navegador vai até 4,5 MB por vez (os editais baixados do PNCP não têm esse limite); o Supabase grátis pausa projetos parados por 7 dias (o site acessa o banco a cada 10 min pelo agendador, o que deve mantê-lo ativo; se pausar, é só reativar no painel).
 - **Migração do banco antigo**: `node scripts/migrar-sqlite.mjs` copia `data/licitacoes.db` (SQLite) para o Supabase. Já foi feita; o arquivo local ficou como cópia.
+
+## Contas, limites e anúncios
+
+- **Login com Google** (OpenID Connect com PKCE, feito no próprio site, sem biblioteca). Só a página inicial, `/privacidade`, `/termos` e os links `/compartilhar/…` são abertos; o resto exige login. O cookie `radar_sessao` guarda um token aleatório; o banco guarda só o hash (tabela `sessoes`, 30 dias).
+- **Configurar o Google**: Google Cloud → *Google Auth Platform* → *Clientes* → *Aplicativo da Web*. Em “URIs de redirecionamento autorizados” coloque `<endereço>/api/auth/google/callback` para cada endereço usado (localhost:3000, o `.vercel.app` e o domínio próprio). Copie o ID e a chave secreta para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Para o público em geral, o app precisa estar “Em produção” (*Público-alvo* → *Publicar app*); com os escopos `openid email profile` não há verificação do Google.
+- **Dados por usuário**: perfis, CRM, análises, qualificações, documentos, cotações, links, empresa e resultados do monitor (coluna `usuario_id`). Licitações, catálogo, índice de preços e cache são compartilhados. Excluir a conta (tela Empresa) apaga tudo em cascata.
+- **Administrador**: `usuarios.admin = true` (marcado direto no banco). Não tem limites, vê o provedor de IA na tela Empresa e é o único que inclui UFs no índice do BLL/BNC (cada UF ocupa ~100 MB do banco).
+- **Plano grátis**: 5 usos de IA por mês (análise de edital + qualificação com IA; o mês segue o horário de Brasília), 5 perfis ativos, 40 documentos / 25 MB. Mude com `IA_LIMITE_MENSAL`, `PERFIS_LIMITE_ATIVOS`, `DOCUMENTOS_LIMITE` e `DOCUMENTOS_LIMITE_MB`.
+- **Anúncios (Google AdSense)**: desligados enquanto `NEXT_PUBLIC_ADSENSE_CLIENT` estiver vazio. Com ele, o site carrega o script do AdSense, publica o `/ads.txt` e a meta tag de verificação. Há um bloco fixo de 200×200 no espaço vazio do menu lateral (`NEXT_PUBLIC_ADSENSE_SLOT_MENU`; só aparece em telas com 780 px de altura ou mais). Os anúncios “de canto” e “pop-up rápido” são os **anúncios automáticos** do AdSense: ligue só os formatos de sobreposição (barras laterais, âncora e vinheta) e desligue os anúncios no meio da página. O AdSense exige domínio próprio, aprovação do site e, para o Brasil e a Europa, uma mensagem de consentimento (AdSense → *Privacidade e mensagens*). `NEXT_PUBLIC_ANUNCIOS_DEMO=1` mostra molduras no lugar, para ver o layout.
+- **Uso comercial**: com anúncios o site passa a ser comercial; a Vercel Hobby não permite, é preciso o plano Pro.
 
 ## Backup
 

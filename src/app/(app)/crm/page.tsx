@@ -2,12 +2,14 @@ import { SquareKanban } from "lucide-react";
 import { CrmBoard } from "@/components/CrmBoard";
 import { BotaoLink, Cabecalho, Cartao, Vazio } from "@/components/ui";
 import { listarCrm } from "@/lib/repo";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CRM" };
 
 export default async function CrmPage() {
-  const cards = await listarCrm();
+  const u = await exigirUsuario();
+  const cards = await listarCrm(u.id);
   return (
     <>
       <Cabecalho titulo="CRM de oportunidades" descricao="Acompanhe cada licitação da triagem até o resultado. O valor da coluna soma sua proposta (ou o estimado)." />

@@ -2,19 +2,43 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { FolderOpen, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { FILTROS_PADRAO, MODALIDADES, STATUS_OPCOES } from "@/lib/constants";
 import type { Perfil } from "@/lib/types";
 import { PainelFiltros } from "./PainelFiltros";
-import { Aviso, Badge, Botao, BotaoLink, Campo, Cartao, CORES_PERFIL, corPonto, cx, Interruptor, Rotulo } from "./ui";
+import { Aviso, Badge, Botao, BotaoLink, Campo, Cartao, CORES_PERFIL, corPonto, cx, Interruptor, Rotulo, Vazio } from "./ui";
 
 type Edicao = Omit<Perfil, "id" | "createdAt" | "ultimaExecucao"> & { id?: number };
 
-export function PerfisGestor({ perfis, contagem }: { perfis: Perfil[]; contagem: Record<number, { total: number; novas: number; abertas: number }> }) {
+export function PerfisGestor({
+  perfis,
+  contagem,
+  ufEmpresa,
+  limiteAtivos,
+}: {
+  perfis: Perfil[];
+  contagem: Record<number, { total: number; novas: number; abertas: number }>;
+  ufEmpresa: string | null;
+  /** Limite de perfis ativos do plano grátis (null = sem limite). */
+  limiteAtivos: number | null;
+}) {
   const router = useRouter();
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroLista, setErroLista] = useState<string | null>(null);
+  const [criandoModelos, setCriandoModelos] = useState(false);
+  const ativos = perfis.filter((p) => p.ativo).length;
+
+  async function criarModelos() {
+    setCriandoModelos(true);
+    setErroLista(null);
+    const r = await fetch("/api/perfis/modelos", { method: "POST" });
+    const d = await r.json().catch(() => ({}));
+    setCriandoModelos(false);
+    if (!r.ok) return setErroLista(d.erro || "Não foi possível criar os perfis sugeridos.");
+    router.refresh();
+  }
 
   async function salvar() {
     if (!edicao) return;
@@ -29,7 +53,9 @@ export function PerfisGestor({ perfis, contagem }: { perfis: Perfil[]; contagem:
   }
 
   async function alternarAtivo(p: Perfil) {
-    await fetch(`/api/perfis/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !p.ativo }) });
+    setErroLista(null);
+    const r = await fetch(`/api/perfis/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !p.ativo }) });
+    if (!r.ok) setErroLista((await r.json().catch(() => ({}))).erro || "Não foi possível alterar o perfil.");
     router.refresh();
   }
 
@@ -53,15 +79,54 @@ export function PerfisGestor({ perfis, contagem }: { perfis: Perfil[]; contagem:
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        {limiteAtivos !== null && (
+          <span className="mr-auto text-xs text-slate-500">
+            {ativos} de {limiteAtivos} perfis ativos no plano grátis
+          </span>
+        )}
+        {perfis.length > 0 && (
+          <Botao icone={<Sparkles className="size-4" />} carregando={criandoModelos} onClick={criarModelos}>
+            Perfis sugeridos
+          </Botao>
+        )}
         <Botao
           variante="primario"
           icone={<Plus className="size-4" />}
-          onClick={() => setEdicao({ nome: "", descricao: "", cor: "blue", ativo: true, filtros: { ...FILTROS_PADRAO, ufs: ["RJ"], fontes: ["pncp", "diario"] } })}
+          onClick={() =>
+            setEdicao({
+              nome: "",
+              descricao: "",
+              cor: "blue",
+              ativo: limiteAtivos === null || ativos < limiteAtivos,
+              filtros: { ...FILTROS_PADRAO, ufs: ufEmpresa ? [ufEmpresa] : [], fontes: ["pncp", "diario"] },
+            })
+          }
         >
           Novo perfil
         </Botao>
       </div>
+      {erroLista && (
+        <Aviso tipo="erro" className="mb-4">
+          {erroLista}
+        </Aviso>
+      )}
+      {perfis.length === 0 && !edicao && (
+        <Cartao className="mb-6">
+          <Vazio
+            icone={<Sparkles className="size-6" />}
+            titulo="Nenhum perfil ainda"
+            descricao={`Comece pelos perfis sugeridos para engenharia (reformas, CFTV, instalações elétricas e hidráulicas, manutenção predial e projetos)${
+              ufEmpresa ? `, já filtrados para ${ufEmpresa}` : ""
+            }, ou crie o seu do zero. Você pode editar tudo depois.`}
+            acao={
+              <Botao variante="primario" icone={<Sparkles className="size-4" />} carregando={criandoModelos} onClick={criarModelos}>
+                Criar perfis sugeridos
+              </Botao>
+            }
+          />
+        </Cartao>
+      )}
 
       {edicao && (
         <Cartao className="mb-6 overflow-hidden">

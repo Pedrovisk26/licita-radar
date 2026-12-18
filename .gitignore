@@ -1,15 +1,20 @@
-# segredos
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Banco de dados e arquivos enviados (dados da empresa)
+data/
+
+# Variáveis de ambiente (chave da API)
 .env
 .env.local
 .env.*.local
 
-# dados locais (SQLite antigo)
-data/
+.vercel
+.env*
+!.env.example
 
-# dependencias e build
-node_modules/
-.next/
-*.tsbuildinfo
-
-# configuracao local da Vercel
-.vercel/
+# Ferramentas locais de agentes (não fazem parte do site)
+.agents/

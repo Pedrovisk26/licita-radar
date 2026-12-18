@@ -1,4 +1,5 @@
-import { erro, ok } from "@/lib/api";
+import { erro, ok, semLogin } from "@/lib/api";
+import { usuarioAtual } from "@/lib/sessao";
 import { UFS } from "@/lib/constants";
 import { precosPraticados } from "@/lib/sources/compras";
 
@@ -7,6 +8,7 @@ export const maxDuration = 300;
 
 /** Preços praticados no Compras.gov.br para um código do catálogo. */
 export async function GET(req: Request) {
+  if (!(await usuarioAtual())) return semLogin();
   const p = new URL(req.url).searchParams;
   const tipo = p.get("tipo");
   const codigo = Number(p.get("codigo"));

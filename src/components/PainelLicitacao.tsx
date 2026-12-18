@@ -8,6 +8,7 @@ import { CATEGORIA_NOME } from "@/lib/constants";
 import { brl, dataBR } from "@/lib/text";
 import type { AnaliseRegistro, Licitacao, QualificacaoRegistro, StatusQualificacao } from "@/lib/types";
 import type { DadosPncpCompletos } from "@/lib/licitacoes";
+import type { UsoIa } from "@/lib/limites";
 import { AnaliseView } from "./AnaliseView";
 import { AreaTexto, Aviso, Badge, Botao, BotaoLink, Carregando, Cartao, CartaoTitulo, cx, Vazio } from "./ui";
 
@@ -32,6 +33,7 @@ export function PainelLicitacao({
   eventosIniciais,
   iaConfigurada,
   qtdDocumentos,
+  usoIaInicial,
 }: {
   licitacao: Licitacao;
   analiseInicial: AnaliseRegistro | null;
@@ -39,6 +41,7 @@ export function PainelLicitacao({
   eventosIniciais: { id: number; texto: string; createdAt: string }[];
   iaConfigurada: boolean;
   qtdDocumentos: number;
+  usoIaInicial: UsoIa;
 }) {
   const router = useRouter();
   const ehPncp = licitacao.fonte === "pncp";
@@ -47,6 +50,7 @@ export function PainelLicitacao({
   const [analise, setAnalise] = useState(analiseInicial);
   const [qualif, setQualif] = useState(qualificacaoInicial);
   const [eventos, setEventos] = useState(eventosIniciais);
+  const [uso, setUso] = useState(usoIaInicial);
 
   useEffect(() => {
     if (!ehPncp) return;
@@ -93,14 +97,16 @@ export function PainelLicitacao({
           pncp={pncp}
           analise={analise}
           iaConfigurada={iaConfigurada}
-          aoConcluir={(a) => {
+          uso={uso}
+          aoConcluir={(a, novoUso) => {
             setAnalise(a);
+            if (novoUso) setUso(novoUso);
             setQualif(null);
             router.refresh();
           }}
         />
       )}
-      {aba === "qualificacao" && <AbaQualificacao licitacaoId={licitacao.id} analise={analise} qualif={qualif} setQualif={setQualif} qtdDocumentos={qtdDocumentos} irParaAnalise={() => setAba("analise")} />}
+      {aba === "qualificacao" && <AbaQualificacao licitacaoId={licitacao.id} analise={analise} qualif={qualif} setQualif={setQualif} qtdDocumentos={qtdDocumentos} uso={uso} setUso={setUso} irParaAnalise={() => setAba("analise")} />}
       {aba === "itens" && <AbaItens pncp={pncp} />}
       {aba === "arquivos" && <AbaArquivos pncp={pncp} />}
       {aba === "historico" && <AbaHistorico licitacaoId={licitacao.id} eventos={eventos} setEventos={setEventos} />}
@@ -115,13 +121,15 @@ function AbaAnalise({
   pncp,
   analise,
   iaConfigurada,
+  uso,
   aoConcluir,
 }: {
   licitacao: Licitacao;
   pncp: DadosPncpCompletos | null;
   analise: AnaliseRegistro | null;
   iaConfigurada: boolean;
-  aoConcluir: (a: AnaliseRegistro) => void;
+  uso: UsoIa;
+  aoConcluir: (a: AnaliseRegistro, uso?: UsoIa) => void;
 }) {
   const ehPncp = licitacao.fonte === "pncp";
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -178,7 +186,7 @@ function AbaAnalise({
       if (!r.ok) throw new Error(d.erro || "Falha na análise");
       setMostrarSeletor(false);
       setUploads([]);
-      aoConcluir(d.analise);
+      aoConcluir(d.analise, d.uso);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -197,6 +205,8 @@ function AbaAnalise({
           “Inteligência artificial”, mostra o provedor escolhido e o que falta.
         </Aviso>
       )}
+
+      <MedidorIa uso={uso} />
 
       {analise && !mostrarSeletor && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -291,7 +301,7 @@ function AbaAnalise({
             {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
             <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
-              <Botao variante="primario" icone={<Sparkles className="size-4" />} carregando={rodando} disabled={!total} onClick={analisar}>
+              <Botao variante="primario" icone={<Sparkles className="size-4" />} carregando={rodando} disabled={!total || esgotado(uso)} onClick={analisar}>
                 {rodando ? "Analisando…" : `Analisar ${total || ""} arquivo${total === 1 ? "" : "s"}`}
               </Botao>
               <span className="text-xs text-slate-500">{rodando ? `${etapa} ${segundos}s` : `${total}/${MAX} selecionados`}</span>
@@ -339,6 +349,8 @@ function AbaQualificacao({
   qualif,
   setQualif,
   qtdDocumentos,
+  uso,
+  setUso,
   irParaAnalise,
 }: {
   licitacaoId: string;
@@ -346,6 +358,8 @@ function AbaQualificacao({
   qualif: QualificacaoRegistro | null;
   setQualif: (q: QualificacaoRegistro) => void;
   qtdDocumentos: number;
+  uso: UsoIa;
+  setUso: (u: UsoIa) => void;
   irParaAnalise: () => void;
 }) {
   const [rodando, setRodando] = useState<"ia" | "cat" | null>(null);
@@ -359,6 +373,7 @@ function AbaQualificacao({
     setRodando(null);
     if (!r.ok) return setErro(d.erro);
     setQualif(d.qualificacao);
+    if (d.uso) setUso(d.uso);
   }
 
   const resumo = useMemo(() => {
@@ -396,10 +411,19 @@ function AbaQualificacao({
         <Botao tamanho="sm" onClick={() => verificar(false)} carregando={rodando === "cat"} disabled={!!rodando}>
           Conferir por categoria
         </Botao>
-        <Botao tamanho="sm" variante="primario" icone={<Sparkles className="size-3.5" />} onClick={() => verificar(true)} carregando={rodando === "ia"} disabled={!!rodando || !qtdDocumentos}>
+        <Botao
+          tamanho="sm"
+          variante="primario"
+          icone={<Sparkles className="size-3.5" />}
+          onClick={() => verificar(true)}
+          carregando={rodando === "ia"}
+          disabled={!!rodando || !qtdDocumentos || esgotado(uso)}
+          title={esgotado(uso) ? "Limite mensal de uso da IA atingido. Use “Conferir por categoria”, que não conta no limite." : undefined}
+        >
           Qualificar com IA
         </Botao>
       </Cartao>
+      <MedidorIa uso={uso} nota="“Conferir por categoria” não usa IA e não conta no limite." />
 
       {!qtdDocumentos && (
         <Aviso tipo="info">
@@ -600,5 +624,31 @@ function AbaHistorico({
         </ul>
       )}
     </Cartao>
+  );
+}
+
+/* ============================ Limite mensal da IA ============================ */
+
+const esgotado = (u: UsoIa) => !u.ilimitado && u.usados >= u.limite;
+
+/** Contador do uso mensal da IA (análises de edital + qualificações com IA). */
+function MedidorIa({ uso, nota }: { uso: UsoIa; nota?: string }) {
+  if (uso.ilimitado) return null;
+  const restam = Math.max(0, uso.limite - uso.usados);
+  const renova = new Date(uso.renovaEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  return (
+    <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-xs", restam ? "border-slate-200 bg-white text-slate-600" : "border-amber-200 bg-amber-50 text-amber-800")}>
+      <span className="flex items-center gap-1.5 font-medium">
+        <Sparkles className="size-3.5" />
+        IA: {uso.usados} de {uso.limite} usos este mês
+      </span>
+      <span className="flex gap-0.5" aria-hidden>
+        {Array.from({ length: uso.limite }, (_, i) => (
+          <span key={i} className={cx("h-1.5 w-4 rounded-full", i < uso.usados ? "bg-marca-500" : "bg-slate-200")} />
+        ))}
+      </span>
+      <span className="text-slate-500">{restam ? `Renova em ${renova}.` : `Limite atingido. Renova em ${renova}.`}</span>
+      {nota && <span className="text-slate-400">{nota}</span>}
+    </div>
   );
 }

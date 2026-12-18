@@ -1,6 +1,7 @@
 import { PesquisaPrecos } from "@/components/PesquisaPrecos";
 import { Cabecalho } from "@/components/ui";
 import { getEmpresa } from "@/lib/repo";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pesquisa de preços" };
@@ -8,6 +9,7 @@ export const metadata = { title: "Pesquisa de preços" };
 type Params = { q?: string; tipo?: string; codigo?: string; nivel?: string; nome?: string; uf?: string; termo?: string };
 
 export default async function PrecosPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const u = await exigirUsuario();
   const sp = await searchParams;
   const codigo = Number(sp.codigo);
   const tipo = sp.tipo === "M" || sp.tipo === "S" ? sp.tipo : undefined;
@@ -19,7 +21,8 @@ export default async function PrecosPage({ searchParams }: { searchParams: Promi
       />
       <PesquisaPrecos
         sincronizarUrl
-        ufEmpresa={(await getEmpresa()).uf || null}
+        ufEmpresa={(await getEmpresa(u.id)).uf || null}
+        podeIncluirUf={u.admin}
         inicial={{
           q: sp.q,
           tipo: tipo && codigo > 0 ? tipo : undefined,

@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Save } from "lucide-react";
+import { Save, Sparkles } from "lucide-react";
 import { UFS } from "@/lib/constants";
 import type { StatusIA } from "@/lib/ai";
+import type { UsoIa } from "@/lib/limites";
+import { ExcluirConta } from "./ExcluirConta";
 import type { Empresa } from "@/lib/types";
 import { Aviso, AreaTexto, Botao, Campo, Cartao, CartaoTitulo, Rotulo, Selecao } from "./ui";
 
@@ -56,7 +58,8 @@ const SECOES: { titulo: string; descricao: string; campos: { k: Chave; rotulo: s
   },
 ];
 
-export function EmpresaForm({ inicial, ia }: { inicial: Empresa; ia: StatusIA }) {
+/** `ia` (provedor, modelo, credencial) só vai para o administrador; os demais veem o uso mensal. */
+export function EmpresaForm({ inicial, ia, uso }: { inicial: Empresa; ia: StatusIA | null; uso: UsoIa }) {
   const [e, setE] = useState(inicial);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -135,6 +138,21 @@ export function EmpresaForm({ inicial, ia }: { inicial: Empresa; ia: StatusIA })
       </div>
 
       <aside className="space-y-4">
+        {!ia && (
+          <Cartao>
+            <CartaoTitulo titulo="Inteligência artificial" icone={<Sparkles className="size-4" />} />
+            <div className="space-y-2 p-4 text-sm text-slate-600">
+              <p>
+                <strong className="text-slate-900">
+                  {uso.usados} de {uso.limite}
+                </strong>{" "}
+                usos de IA neste mês (análise de edital ou qualificação com IA).
+              </p>
+              <p className="text-xs text-slate-500">O contador zera em {new Date(uso.renovaEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.</p>
+            </div>
+          </Cartao>
+        )}
+        {ia && (
         <Cartao>
           <CartaoTitulo titulo="Inteligência artificial" />
           <div className="space-y-3 p-4 text-sm">
@@ -157,6 +175,8 @@ export function EmpresaForm({ inicial, ia }: { inicial: Empresa; ia: StatusIA })
             </p>
           </div>
         </Cartao>
+        )}
+        <ExcluirConta />
       </aside>
     </div>
   );

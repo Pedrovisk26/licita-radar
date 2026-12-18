@@ -6,7 +6,9 @@ import { CrmControles } from "@/components/CrmControles";
 import { PainelLicitacao } from "@/components/PainelLicitacao";
 import { credencialConfigurada } from "@/lib/ai";
 import { obterLicitacao } from "@/lib/licitacoes";
+import { usoIa } from "@/lib/limites";
 import { getCrm, listarCotacoes, listarDocumentos, listarEventos, marcarVistas, tokenDaLicitacao, ultimaAnalise, ultimaQualificacao } from "@/lib/repo";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +19,22 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function LicitacaoPage({ params }: { params: Promise<{ id: string }> }) {
+  const u = await exigirUsuario();
   const { id: bruto } = await params;
   const id = decodeURIComponent(bruto);
   const l = await obterLicitacao(id);
   if (!l) notFound();
-  await marcarVistas(undefined, l.id);
+  await marcarVistas(u.id, undefined, l.id);
+  const [analise, qualificacao, eventos, documentos, card, token, cotacoes, uso] = await Promise.all([
+    ultimaAnalise(u.id, l.id),
+    ultimaQualificacao(u.id, l.id),
+    listarEventos(u.id, l.id),
+    listarDocumentos(u.id),
+    getCrm(u.id, l.id),
+    tokenDaLicitacao(u.id, l.id),
+    listarCotacoes(u.id, l.id),
+    usoIa(u),
+  ]);
 
   return (
     <>
@@ -33,16 +46,17 @@ export default async function LicitacaoPage({ params }: { params: Promise<{ id: 
           <CabecalhoLicitacao l={l} />
           <PainelLicitacao
             licitacao={l}
-            analiseInicial={await ultimaAnalise(l.id)}
-            qualificacaoInicial={await ultimaQualificacao(l.id)}
-            eventosIniciais={await listarEventos(l.id)}
+            analiseInicial={analise}
+            qualificacaoInicial={qualificacao}
+            eventosIniciais={eventos}
+            usoIaInicial={uso}
             iaConfigurada={credencialConfigurada()}
-            qtdDocumentos={(await listarDocumentos()).length}
+            qtdDocumentos={documentos.length}
           />
         </div>
         <aside>
           <div className="xl:sticky xl:top-6">
-            <CrmControles licitacaoId={l.id} cardInicial={await getCrm(l.id)} tokenInicial={await tokenDaLicitacao(l.id)} qtdCotacoes={(await listarCotacoes(l.id)).length} />
+            <CrmControles licitacaoId={l.id} cardInicial={card} tokenInicial={token} qtdCotacoes={cotacoes.length} />
           </div>
         </aside>
       </div>

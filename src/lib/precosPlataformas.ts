@@ -13,7 +13,7 @@
 import { getDb, inserirVarios, transacao, type Banco } from "./db";
 import { emParalelo } from "./http";
 import { casaNoInicio, radicaisDe, variantes } from "./precos";
-import { getConfig, getEmpresa, setConfig } from "./repo";
+import { getConfig, setConfig } from "./repo";
 import { lerAtaDoProcesso, type AtaDoProcesso } from "./sources/atas";
 import type { PrecoPraticado, SituacaoPreco } from "./sources/compras";
 import {
@@ -88,7 +88,7 @@ const marcadores = (n: number) => Array(n).fill("?").join(",");
 /** UFs indexadas. Começa pela UF da empresa. */
 export async function ufsDoIndice(): Promise<string[]> {
   const salvas = await getConfig<string[] | null>(CH_UFS, null);
-  return salvas?.length ? salvas : [(await getEmpresa()).uf || "RJ"];
+  return salvas?.length ? salvas : ["RJ"];
 }
 
 /** Inclui a UF; a leitura das compras dela começa na próxima vez do índice. */

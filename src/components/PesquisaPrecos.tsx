@@ -107,9 +107,12 @@ export function PesquisaPrecos({
   ufEmpresa,
   onUsarPreco,
   sincronizarUrl = false,
+  podeIncluirUf = false,
 }: {
   inicial?: InicialPrecos;
   ufEmpresa?: string | null;
+  /** Administrador: pode incluir UFs no índice do BLL/BNC (que é de todos os usuários). */
+  podeIncluirUf?: boolean;
   /** Quando presente (editor de proposta), mostra botões para usar o preço. */
   onUsarPreco?: (valor: number, origem: string) => void;
   /** Mantém a URL da página com a pesquisa atual, para poder voltar ou compartilhar. */
@@ -667,7 +670,7 @@ export function PesquisaPrecos({
               ) : (
                 <span className="min-w-0 flex-1">Lendo a situação do índice do BLL/BNC…</span>
               )}
-              {uf && indice && !indice.ufs.includes(uf) && (
+              {podeIncluirUf && uf && indice && !indice.ufs.includes(uf) && (
                 <Botao tamanho="sm" variante="secundario" className="-my-1 shrink-0" onClick={() => incluirUf(uf)}>
                   Incluir {uf} no índice
                 </Botao>
@@ -706,7 +709,9 @@ export function PesquisaPrecos({
             )}
             {plat?.ufForaDoIndice && (
               <p className="text-xs text-slate-500">
-                O índice do BLL/BNC ainda não tem {uf}. Clique em “Incluir {uf} no índice”: as compras de {uf} são lidas em segundo plano (alguns minutos) e ficam atualizadas todo dia.
+                {podeIncluirUf
+                  ? `O índice do BLL/BNC ainda não tem ${uf}. Clique em “Incluir ${uf} no índice”: as compras de ${uf} são lidas em segundo plano (alguns minutos) e ficam atualizadas todo dia.`
+                  : `O índice do BLL/BNC ainda não cobre ${uf} (hoje: ${indice?.ufs.join(", ") ?? "—"}). Os preços do Compras.gov.br, acima, valem para todo o Brasil.`}
               </p>
             )}
           </Cartao>

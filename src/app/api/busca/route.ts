@@ -1,4 +1,5 @@
-import { erro, ok } from "@/lib/api";
+import { erro, ok, semLogin } from "@/lib/api";
+import { usuarioAtual } from "@/lib/sessao";
 import { executarBusca } from "@/lib/search";
 import type { Filtros } from "@/lib/types";
 
@@ -6,6 +7,7 @@ import type { Filtros } from "@/lib/types";
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
+  if (!(await usuarioAtual())) return semLogin();
   let filtros: Partial<Filtros>;
   try {
     filtros = (await req.json()).filtros ?? {};

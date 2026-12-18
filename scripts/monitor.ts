@@ -15,21 +15,21 @@ const log = (m: string) => console.log(`  • ${m}`);
 const segundos = (t0: number) => Math.round((Date.now() - t0) / 1000);
 
 async function main() {
-  const { executarMonitor } = await import("../src/lib/monitor");
+  const { executarMonitorGeral } = await import("../src/lib/monitor");
   const { statusIndice, trabalharNasAtas, trabalharNoIndice } = await import("../src/lib/precosPlataformas");
   const { fecharDb } = await import("../src/lib/db");
 
   try {
     const ids = process.argv.slice(2).map(Number).filter(Boolean);
     const inicio = Date.now();
-    console.log(`[${new Date().toLocaleString("pt-BR")}] Monitor iniciado${ids.length ? ` (perfis ${ids.join(", ")})` : ""}`);
-    const st = await executarMonitor(ids.length ? ids : undefined, { ms: 60 * 60_000 });
-    if (st.rodando) console.log("  Outra execução (o site ou o agendador) já está rodando os perfis; mostro o último resultado.");
+    console.log(`[${new Date().toLocaleString("pt-BR")}] Monitor iniciado${ids.length ? ` (perfis ${ids.join(", ")})` : " (perfis ativos de todos os usuários)"}`);
+    const st = await executarMonitorGeral({ ms: 60 * 60_000, todos: true, perfilIds: ids.length ? ids : undefined });
+    if (!st.rodou) console.log("  O agendador da nuvem já está rodando os perfis agora; fica com ele.");
     for (const r of st.resultados) {
       console.log(`  • ${r.nome}: ${r.encontradas} encontradas, ${r.novas} novas${r.erros.length ? ` — ${r.erros.length} erro(s): ${r.erros.join(" | ")}` : ""}`);
     }
     const novas = st.resultados.reduce((s, r) => s + r.novas, 0);
-    console.log(`Concluído em ${segundos(inicio)}s — ${novas} licitações novas.`);
+    console.log(`Concluído em ${segundos(inicio)}s — ${novas} licitações novas${st.pendentes ? ` (${st.pendentes} perfis ficaram para a próxima)` : ""}.`);
 
     const t0 = Date.now();
     console.log("Atualizando o índice de preços do BLL e da BNC…");

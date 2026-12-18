@@ -2,7 +2,7 @@
  * O que roda sem ninguém olhando: chamado pelo agendador (Supabase a cada 10 min, Vercel uma vez por dia)
  * em /api/tarefas, e pelo `npm run monitor`. Cada chamada trabalha até o prazo e para; a próxima continua.
  */
-import { executarMonitor, monitorDevido } from "./monitor";
+import { executarMonitorGeral, monitorDevido } from "./monitor";
 import { falhouHaPoucoIndiceOuAtas, precisaAtas, precisaIndice, trabalharNasAtas, trabalharNoIndice } from "./precosPlataformas";
 
 export interface ResumoTarefas {
@@ -23,8 +23,10 @@ export async function rodarPendentes(ms: number, log?: (msg: string) => void, op
   // 1) Perfis (uma vez por dia).
   if (opts.monitor !== false && (await monitorDevido())) {
     try {
-      const st = await executarMonitor(undefined, { ms: Math.min(resto() - 10_000, 180_000), soVencidos: true });
-      resumo.monitor = `${st.resultados.length} perfis, ${st.resultados.reduce((s, r) => s + r.novas, 0)} novas`;
+      const st = await executarMonitorGeral({ ms: Math.min(resto() - 10_000, 180_000) });
+      resumo.monitor = !st.rodou
+        ? "outra execução já estava nele"
+        : `${st.resultados.length} perfis, ${st.resultados.reduce((s, r) => s + r.novas, 0)} novas${st.pendentes ? ` (${st.pendentes} ficam para a próxima)` : ""}`;
       log?.(`Monitor: ${resumo.monitor}`);
     } catch (e) {
       resumo.monitor = `falhou: ${(e as Error).message}`;

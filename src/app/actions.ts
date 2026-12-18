@@ -2,14 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { marcarVistas } from "@/lib/repo";
+import { usuarioAtual } from "@/lib/sessao";
 
 export async function marcarTodasVistas() {
-  await marcarVistas();
-  revalidatePath("/");
+  const u = await usuarioAtual();
+  if (!u) return;
+  await marcarVistas(u.id);
+  revalidatePath("/painel");
 }
 
 export async function marcarPerfilVisto(perfilId: number) {
-  await marcarVistas(perfilId);
+  const u = await usuarioAtual();
+  if (!u) return;
+  await marcarVistas(u.id, perfilId);
   revalidatePath(`/perfis/${perfilId}`);
-  revalidatePath("/");
+  revalidatePath("/painel");
 }
